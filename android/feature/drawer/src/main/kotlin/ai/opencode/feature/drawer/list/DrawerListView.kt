@@ -90,6 +90,8 @@ class DrawerListActions(
     val openWhatsNew: () -> Unit,
     val hideWhatsNew: () -> Unit,
     val openArchived: () -> Unit,
+    val openSettled: () -> Unit,
+    val openBoard: () -> Unit,
     /** Session List Options: + on a project's header. */
     val newSessionInProject: (directory: String) -> Unit,
     /** Session List Options: a session of another saved server. */
@@ -458,6 +460,8 @@ fun DrawerListView(
                         hideWhatsNew = { currentActions.hideWhatsNew() },
                         returnFocus = returnFocus.takeIf { item == DrawerListItem.CatchUp },
                     )
+                    DrawerListItem.Board -> BoardEntryRow(regularList = true, onClick = { currentActions.openBoard() })
+                    DrawerListItem.Settled -> SettledEntryRow(current.settledCount, regularList = true, onClick = { currentActions.openSettled() })
                     DrawerListItem.Archived -> ArchivedEntryRow(current.archivedCount, regularList = true, onClick = { currentActions.openArchived() })
                     is DrawerListItem.Header -> DrawerListHeaderCell(item.kind, pinDrag)
                     DrawerListItem.Empty -> DrawerListEmptyRow(current.search)
@@ -602,7 +606,7 @@ private fun stabilized(previous: DrawerListModel, next: DrawerListModel): Drawer
 }
 
 private fun contentType(item: DrawerListItem): Int = when (item) {
-    DrawerListItem.CatchUp, DrawerListItem.WhatsNew, DrawerListItem.Archived -> 0
+    DrawerListItem.CatchUp, DrawerListItem.WhatsNew, DrawerListItem.Archived, DrawerListItem.Board, DrawerListItem.Settled -> 0
     is DrawerListItem.Header -> 2
     is DrawerListItem.Session -> 3
     DrawerListItem.Empty -> 4

@@ -16,6 +16,7 @@ import ai.opencode.feature.drawer.InboxSidebarRow
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.catchUpSessions
 import ai.opencode.feature.drawer.inboxSidebarRows
+import ai.opencode.feature.drawer.settledRows
 import ai.opencode.feature.drawer.style.DrawerHeaderScrollState
 import ai.opencode.feature.drawer.style.DrawerTunables
 import androidx.compose.foundation.background
@@ -93,10 +94,14 @@ internal fun InboxSidebarList(
     held: (String) -> Unit,
     openCatchUp: () -> Unit,
     openArchived: () -> Unit,
+    openSettled: () -> Unit,
+    openBoard: () -> Unit,
+    showsBoard: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val rows by store.observe { it.inboxSidebarRows() }
     val archivedCount by store.observe { it.inboxSidebarStatus.archived.size }
+    val settledCount by store.observe { it.settledRows().size }
     val catchUpCount by store.observe { it.catchUpSessions.size }
     val snapshotLoaded by store.observe { it.snapshotLoaded }
     val catchUpSessionCount = pluralStringResource(R.plurals.drawer_catch_up_session_count, catchUpCount, catchUpCount)
@@ -156,6 +161,12 @@ internal fun InboxSidebarList(
                         Text("$catchUpCount", style = OpenCodeTextStyles.body.copy(fontFeatureSettings = "tnum"), color = colors.secondaryText)
                     }
                 }
+            }
+            if (showsBoard) {
+                item(key = "inbox-board") { BoardEntryRow(regularList = false, onClick = openBoard) }
+            }
+            if (settledCount > 0) {
+                item(key = "inbox-settled") { SettledEntryRow(settledCount, regularList = false, onClick = openSettled) }
             }
             if (archivedCount > 0) {
                 item(key = "inbox-archived") {

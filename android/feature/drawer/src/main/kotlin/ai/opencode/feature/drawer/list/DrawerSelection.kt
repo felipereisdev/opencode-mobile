@@ -16,7 +16,10 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.experiments.ExperimentalFeature
+import ai.opencode.core.experiments.ExperimentalFeatures
 import ai.opencode.feature.drawer.HomeFeature
+import ai.opencode.feature.drawer.SettleAction
 import ai.opencode.feature.drawer.InboxSidebarFeature
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.inboxSidebarArchivedRows
@@ -241,6 +244,15 @@ internal fun selectionActions(
     )
 
     val overflow = mutableListOf<DrawerRowMenuItem>()
+    val settleable = if (dependency(ExperimentalFeatures)(ExperimentalFeature.settleSessions)) sessions.filter { it.id !in state.attentionSessionIDs } else emptyList()
+    if (settleable.isNotEmpty()) {
+        overflow.add(
+            DrawerRowMenuItem(localized(R.string.drawer_settle), SFSymbol.CheckmarkCircle) {
+                store.send(HomeFeature.Action.Settle(SettleAction.SettleTapped(settleable.map { it.id })))
+                selection.clear()
+            },
+        )
+    }
     overflow.add(
         DrawerRowMenuItem(if (allMuted) localized(R.string.drawer_unmute) else localized(R.string.drawer_mute), if (allMuted) SFSymbol.Bell else SFSymbol.BellSlash) {
             for (session in sessions) {
@@ -306,6 +318,26 @@ internal fun archivedSelectionActions(
         },
     )
 }
+
+/** The Settled page's chosen sessions: Reopen and Delete. Each action ends the selection. */
+internal fun settledSelectionActions(
+    store: StoreOf<HomeFeature.State, HomeFeature.Action>,
+    selection: DrawerSelection,
+): List<DrawerRowMenuItem> = listOf(
+    DrawerRowMenuItem(localized(R.string.drawer_reopen), SFSymbol.ArrowUturnBackward) {
+        store.send(HomeFeature.Action.Settle(SettleAction.ReopenTapped(selection.ids.toList())))
+        selection.clear()
+    },
+    DrawerRowMenuItem(localized(CoreR.string.common_delete), SFSymbol.Trash) {
+        val only = selection.ids.singleOrNull()
+        if (only != null) {
+            store.send(HomeFeature.Action.DeleteSessionTapped(only))
+            selection.clear()
+        } else {
+            selection.confirmingDelete = true
+        }
+    },
+)
 
 /** Deleting several sessions asks once, in the single delete's words (`HomeDeleteConfirmation`). */
 @Composable

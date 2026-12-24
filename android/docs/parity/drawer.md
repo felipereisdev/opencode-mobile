@@ -1,6 +1,6 @@
 # Parity: drawer
 
-Module: `:feature:drawer`. iOS folders: `OpenCode/Drawer/`. 49 files, 21,699 lines.
+Module: `:feature:drawer`. iOS folders: `OpenCode/Drawer/`, `OpenCode/Board/`.
 
 Status values: `todo`, `partial: <what is missing>`, `done`, `n/a: <reason and what it maps to>`. Fill in the Kotlin file(s) as you port; see [README.md](README.md).
 
@@ -79,6 +79,46 @@ Status values: `todo`, `partial: <what is missing>`, `done`, `n/a: <reason and w
 | `OpenCode/Drawer/SessionDrawerContainer+Sidebar.swift` | 77 | `container/SessionDrawerController.kt` (`setSidebar`), `container/SessionDrawerContainer.kt` (sidebar layout) | done | Split out of `SessionDrawerContainer.swift` (0abb034d) unchanged; see that row. Sync 03adf07a (03adf07a): the sidebar lays out on `MotionRole.Layout` enter/exit. Not ported: the Reduce Motion crossfade. |
 | `OpenCode/Drawer/SessionDrawerContainer.swift` | 1198 | `feature/drawer/src/main/kotlin/ai/opencode/feature/drawer/container/SessionDrawerContainer.kt`, `feature/drawer/src/main/kotlin/ai/opencode/feature/drawer/container/SessionDrawerController.kt` | done | Catch Up's stack pan honours horizontal scrollers registered through core's `Modifier.drawerPanHorizontalScroller` (`DirectionalPan.cardSwipeDecision`, decided in the Initial pass over a scroller). | `SessionDrawerController` (plain object, iOS `SessionDrawerViewController`) owns `DrawerMotionState` + `CatchUpStackController`, sidebar and Catch Up's fades; `SessionDrawerContainer` reads its snapshot state in layer/layout/draw blocks only, so drags never recompose the session or drawer. One composed session (`movableContentOf`) moves between the full card and Catch Up's stack. Pan → `drawerDirectionalPan` (drag, time reveal, `finishModeTransition` on begin, a pan begun before Catch Up toggles is ignored to its end). Snap haptic on commit (`onCommitted`, prepared on touch-down); mode changes stay quiet (no arrival/haptic). Android-native on purpose (iOS morphs not ported): entering and leaving Catch Up fade the stage (chrome and stack, `stageAlpha`) on `MotionRole.Swap` with Compose `animate`; entering fades in over the open drawer (held open until the fade lands) or the session, opening a card's session or finishing fades the stage out over the session at rest, with the card's picture (`captureCardThen`, `leavingCard`) in the stack's front slot, and returning to the drawer fades it out over the open drawer. No card pose, frame mask, composer strip (`composerSlice`) or outgoing picture; `revealPreview` when entering lands. Sidebar: `SidebarMetrics` (840 × 480 / 320 dp, from `DrawerRowInteraction.swift`; iOS 700 / 320, see the `HomeView.swift` row), card leading edge on a 0.4 s spring read in layout, 1 px separator, no pan beside it. Keyboard hold driven at iOS's points (`DrawerKeyboard.closingSession/restoresFocus`, `contentSessionID`, pushed subagent lets go). `DrawerScrim` colours verbatim; scrim tap and TalkBack “Close session list” close; back closes the drawer / exits Catch Up. The drawer stays composed once shown (hidden, inert) so its list keeps its place. n/a: `UIHostingController` safe-area regions (→ `LocalDrawerKeyboardSignals`), `preShiftTopRestingTranscript` (UIKit content-inset shift), `reportWindowBottomInset` (Compose insets never include the IME), `viewIsAppearing` keyboard guard (focus cleared under Settings), `windowControlsClearance` (no iPadOS window controls), `DrawerPanExclusionSpace` (→ core `LocalDrawerPanExclusion` + `DrawerPanRegions`), `CatchUpMotionStart` render-server hold, `postScreenChanged`, DEBUG traces/`LabMarks`/`PerfTimeline`. Sync f657969b: 0abb034d split Catch Up, the sidebar and pan exclusion into their own files (unchanged); 338d8d92 rows own their swipes with the Inbox Sidebar (Android divergence: dropped, the Inbox Sidebar's rows select on hold, so a swipe on them moves the drawer); c75d4a1e dropped the Session Switcher’s text-field strips (done); 9e10a55a’s status-bar scroll-to-top (only the shown one of card and drawer keeps the tap) is n/a: Android has no status-bar tap. The Settings cover comes from `SettingsPresentation` (see the +Cover row). Android divergence: the phone's drawer is a Material modal drawer. It slides in over a session that stays put, under the `scrim` role at 32%, with 16 dp trailing corners; no card slide, receding scale or drawer dim. The sidebar and Catch Up poses are unchanged, except that Catch Up's stack starts in place and its return to the drawer grows the card in place under it. Sync b1c67259 (ea61212b): `onDrawerProgress` and `dismissesKeyboardOnOpen` (container, controller and `DrawerMotion`) went with the Call Tray. Android perf: the drawer composes hidden 1.5 s after the container first composes (`DRAWER_PREWARM_DELAY_MS`), as iOS builds its hosted drawer up front, so the first open doesn't build every row while it slides. Sync 71e84d71 (p282): the `drawer` touch recovery is n/a: Android never disables the card's touches (`suspendContent` only holds the keyboard), and the scrim takes taps only while the drawer shows and a tap closes it, so nothing can strand at the closed pose. Sync 3d50fd74 (da4aeda3): a width change with the card at rest lands it where the model says (`DrawerMotionState.updateWidth`, logs `drawer_pose_resettled`), so a drawer opened before it had a width lands open and its card takes no touches; skipped while catching up. The net's new ajar / shut-while-open fault and release are n/a: Android has no drawer touch net (the card's pose is the motion's one offset, which every settle lands). Sync 03adf07a (03adf07a, f5636460): the release commits by `MotionRelease.shouldCommit` and settles on Release; the container gives the drawer `LocalDrawerHidden` (`!drawerShows`) and keeps the prewarm (see DrawerListController). n/a: MotionDisplayLink stepping (Android already steps on the frame clock).QA AD-01: the container takes input focus away (`clearFocus`, iOS `endEditing`) by moving it to an invisible focus target, and only when something in it holds focus: Compose's `clearFocus` also drops the view's focus, and out of touch mode the window hands it straight back, an input-focus event TalkBack followed to the screen's first element (Catch Up's “N Left”, the drawer's scrim) after its own focus had landed. The scrim stays an accessibility element while the drawer shows, as iOS's dimming view (`isAccessibilityElement = progress > 0`, SessionDrawerContainer.swift:1044-1046). QA AB-01: modal drawer `translationX`/`alpha`, non-modal card slide/corner clip and `contentAlpha` run in draw-phase `ContainerPoseLayerNode` instead of `Modifier.graphicsLayer`, the modal drawer returns `layout(0, 0) {}` once settled shut, `ClearAndMergeDrawerSemanticsNode` sets `hideFromAccessibility()` so hidden containers are never `screenReaderFocusable`, and the scrim's “Close session list” semantics unmount as soon as `contentHidden` clears. Android only (QA FB-07; iOS has no system back): back on the shut card opens the drawer (predictive back pulls the card a quarter open, `DrawerMotionState.endBackOpen` commits), registered before the card so the session's own back handlers win; back on a drawer back opened leaves the app, while a drawer opened by hand, the button or Catch Up still closes on back. |
 | `OpenCode/Drawer/SessionKeyboardShortcuts.swift` | 415 | `feature/drawer/src/main/kotlin/ai/opencode/feature/drawer/SessionKeyboardShortcuts.kt`, `app/.../MainActivity.kt` | done | Hardware keyboard shortcuts (529f5059, #492), on any device with a keyboard: Ctrl+1–9 opens the drawer's top nine sessions (Pinned then Recents, or the Inbox Sidebar's rows), Ctrl+Alt+↑/↓ the previous or next one from the root session (clamped, next from a draft or unlisted session is the first), Ctrl+F shows the sidebar or opens the drawer and starts its search, Ctrl+Shift+N starts a new session (not while disconnected). Blocked by Settings (What's New lives there), Catch Up, a delete confirmation, a server switch, the drawer's selection or Archived page, and a picker, folder browser, shell output or web page on the root or a pushed subagent; search active stops 1–9 and ↑/↓. Android accepts Ctrl or Meta (⌘) when the system passes it through. Shortcuts are read in `MainActivity`'s window callback before the focused view (`SessionKeyboardShortcutHost`, registered by `HomeView`) and listed with Ctrl in the system's keyboard shortcuts helper (`onProvideKeyboardShortcuts`, Meta+/) instead of the hold-⌘ HUD, with the same 40-character titles. n/a: rename, feedback, onboarding-playground and voice AI consent blocks (Android has none of those states); the UIKit presented-modal check (Android's sheets and dialogs are their own windows, so their keys never reach Home's); multi-window scene snapshots (one Home per activity). |
+| `OpenCode/Drawer/SessionSettling.swift` | 180 | `HomeFeatureSettle.kt`, `list/DrawerListModel.kt` | done | Settle, Reopen, auto-settle and Delete All behind `settleSessions`. Android differs: a pinned session never settles by itself (as on desktop). The row menu’s Settle is in the selection bar’s More Options. Catch Up still counts settled sessions, as on iOS. |
+| `OpenCode/Drawer/SettledSessionsPage.swift` | 70 | `list/SettledPage.kt` | done | The drawer’s Settled page, with Delete All in its bar. |
+
+## OpenCode/Board
+
+The workspace behind the `board` experiment, in `board/`. Home only holds whether it is open (`HomeFeatureWorkspace.kt`); every page owns its store. Android differs: it opens as Settings does (full screen on phones, a floating panel beside the sidebar) with a navigation bar, forms are pages rather than sheets, and pages refresh by polling, with no pull to refresh.
+
+| iOS file | Lines | Kotlin file(s) | Status | Notes |
+| --- | ---: | --- | --- | --- |
+| `OpenCode/Board/WorkspacePresentation.swift` | 61 | `board/WorkspaceView.kt`, `board/WorkspaceController.kt` | done | `WorkspacePresentation`; the controller is retained, so the open pages survive a rotation. |
+| `OpenCode/Board/WorkspaceView.swift` | 52 | `board/WorkspaceView.kt` | done | Three tabs; pages on a `NavDisplay` back stack. |
+| `OpenCode/Board/Projects/ProjectFormFeature.swift` | 285 | `board/projects/ProjectFormFeature.kt` | done |  |
+| `OpenCode/Board/Projects/ProjectFormView.swift` | 191 | `board/projects/ProjectFormView.kt` | done | Picks a folder with the session picker’s `FolderBrowserFeature`. |
+| `OpenCode/Board/Projects/ProjectsFeature.swift` | 135 | `board/projects/ProjectsFeature.kt` | done |  |
+| `OpenCode/Board/Projects/ProjectsView.swift` | 116 | `board/projects/ProjectsView.kt` | done |  |
+| `OpenCode/Board/Shared/BoardFileButton.swift` | 82 | `board/MarkdownEditor.kt`, `board/BoardFile.kt` | done | The system’s photo and document pickers. |
+| `OpenCode/Board/Shared/MarkdownEditor.swift` | 121 | `board/MarkdownEditor.kt` | done |  |
+| `OpenCode/Board/Shared/MarkdownFormat.swift` | 99 | `board/MarkdownFormat.kt` | done |  |
+| `OpenCode/Board/Shared/ProjectChoice.swift` | 105 | `board/ProjectChoice.kt` | done |  |
+| `OpenCode/Board/Shared/RoleModelPicker.swift` | 173 | `board/RoleModelPicker.kt`, `board/ModelChoices.kt` | done | A bottom sheet with search. |
+| `OpenCode/Board/Shared/WorkspaceMarkdown.swift` | 97 | `board/WorkspaceMarkdown.kt` | done |  |
+| `OpenCode/Board/Shared/WorkspacePolling.swift` | 40 | `board/WorkspaceSupport.kt`, `board/WorkspaceView.kt` | done | `WhileOnScreen` starts and stops the poll. |
+| `OpenCode/Board/Shared/WorkspaceStyle.swift` | 89 | `board/WorkspaceStyle.kt` | done |  |
+| `OpenCode/Board/Tasks/BoardFeature.swift` | 246 | `board/BoardFeature.kt` | done |  |
+| `OpenCode/Board/Tasks/BoardRules.swift` | 293 | `board/BoardRules.kt` | done |  |
+| `OpenCode/Board/Tasks/BoardSettingsFeature.swift` | 380 | `board/BoardSettingsFeature.kt` | done |  |
+| `OpenCode/Board/Tasks/BoardSettingsView.swift` | 270 | `board/BoardSettingsView.kt` | done |  |
+| `OpenCode/Board/Tasks/BoardTaskCard.swift` | 201 | `board/BoardTaskCard.kt` | done | No symbol for a bug: the badge is text. |
+| `OpenCode/Board/Tasks/BoardView.swift` | 178 | `board/BoardView.kt` | done |  |
+| `OpenCode/Board/Tasks/IssueImportFeature.swift` | 328 | `board/IssueImportFeature.kt` | done |  |
+| `OpenCode/Board/Tasks/IssueImportView.swift` | 186 | `board/IssueImportView.kt` | done |  |
+| `OpenCode/Board/Tasks/NewTaskFeature.swift` | 149 | `board/NewTaskFeature.kt` | done |  |
+| `OpenCode/Board/Tasks/NewTaskView.swift` | 88 | `board/NewTaskView.kt` | done |  |
+| `OpenCode/Board/Tasks/TaskFeature.swift` | 464 | `board/TaskFeature.kt` | done |  |
+| `OpenCode/Board/Tasks/TaskView.swift` | 393 | `board/TaskView.kt` | done |  |
+| `OpenCode/Board/Wiki/WikiEditorFeature.swift` | 110 | `board/wiki/WikiEditorFeature.kt` | done | The server refuses an edit of a page changed since with a 400; the editor then offers Reload Page and keeps Save. |
+| `OpenCode/Board/Wiki/WikiFeature.swift` | 305 | `board/wiki/WikiFeature.kt` | done |  |
+| `OpenCode/Board/Wiki/WikiPageFeature.swift` | 259 | `board/wiki/WikiPageFeature.kt` | done |  |
+| `OpenCode/Board/Wiki/WikiPageView.swift` | 212 | `board/wiki/WikiPageView.kt` | done |  |
+| `OpenCode/Board/Wiki/WikiView.swift` | 282 | `board/wiki/WikiView.kt` | done |  |
 
 ## Tests
 
@@ -88,7 +128,7 @@ store or Home state lives here, whichever iOS file it came from (no other module
 Shared support: `HomeFeatureTestSupport.kt`, `SystemIntegrationTestSupport.kt`,
 `VoiceHomeTestSupport.kt`. Robolectric (test-only, native graphics) runs only
 `icons/ProjectIconRenderTests` (decoded pixels, loader's decoding steps) and `catchup/CatchUpPreviewStoresTests` (the preview's real `Store` on the main looper). `./gradlew
-:feature:drawer:testDebugUnitTest`: 553 tests, offline, virtual time.
+:feature:drawer:testDebugUnitTest`: 621 tests, offline, virtual time.
 
 | iOS file | Kotlin | Ported | Left elsewhere / deleted (reason) |
 | --- | --- | --- | --- |
@@ -154,6 +194,10 @@ Shared support: `HomeFeatureTestSupport.kt`, `SystemIntegrationTestSupport.kt`,
 | `SessionStatePersistenceTests.swift` | `SessionStatePersistenceTests.kt` | 2 of 6 (the Home half: `aRelaunchedSessionKeepsItsWaitingModelPick`, `aRestoredPickTheServerNoLongerOffersFallsBackToTheSessionsModel`, via `restoringPersistedPick`; sync fc25a553: `aRestoredPick…` remembers the session model's name) |
 | `TranscriptCoverPauseTests.swift` | – | n/a (the list's `pausesWheneverTheReaderCantSeeTheList` is ported in `:feature:transcript`): the drawer stack tests drive UIKit `SessionDrawerViewController`/page stack in a hosted window; Android covers with Compose state (`LocalTranscriptTimelinePaused`, `LocalScreenCovered`) and `:feature:drawer` has no Compose UI test harness (Settings’ test is in `:feature:settings`) Sync 03adf07a (0ef56d20): iOS waits a main-actor turn for `ViewVisibilityObserver`'s reports; n/a (no layer observer on Android), nothing changes here. |
 | `SoundEffectsTests.swift` | `SoundEffectsTests.kt` | 1 (Catch Up: `finishingCatchUpPlaysCatchUpDoneWithItsSuccess`) | session tests → `:feature:session`; core/settings rows there; Home's notice sounds n/a: In-App Notices is not in the app (Android differs on purpose) |
+| `BoardRulesTests.swift` | `board/BoardRulesTests.kt` | 11 | |
+| `BoardFeatureTests.swift` | `board/BoardFeatureTests.kt` | 19 | decoding → `:server` `WorkspaceClientTests` |
+| `WikiAndProjectsTests.swift` | `board/WikiAndProjectsTests.kt` | 13 | decoding → `:server` `WorkspaceClientTests` |
+| `SessionSettlingTests.swift` | `SessionSettlingTests.kt` | 7 | |
 
 Fixes the ported tests found: older drawer timestamps' four-digit year (`DrawerPeek`); a Catch Up
 card drag ends when Catch Up closes, and `dismissCard`/`undoCard` finish its entrance first
@@ -162,4 +206,4 @@ card drag ends when Catch Up closes, and `dismissCard`/`undoCard` finish its ent
 and `TestStore` follows TCA (drops cancelled effects' sends, `skipInFlightEffects`, non-exhaustive
 `finish`, effects inherit the sender's context).
 
-Total: 554 drawer tests (Gradle), all passing.
+Total: 621 drawer tests (Gradle), all passing.

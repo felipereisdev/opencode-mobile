@@ -39,7 +39,24 @@ data class OpenCodeClientError(
     val transportException: String? = null,
     /** The request this answered was already settled, or is gone, on the server: trying again can't help. */
     val requestSettled: Boolean = false,
+    /** The server's own tagged error, when the refusal carried one. */
+    val answer: Answer? = null,
 ) : Exception(message) {
+
+    /**
+     * `{"_tag", "message"}`, the body of a refusal the server explains. Its words can name folders
+     * and repositories: show them, never log them.
+     */
+    data class Answer(val tag: String, val message: String) {
+        companion object {
+            fun of(body: ByteArray): Answer? {
+                val fields = runCatching { Json.parseToJsonElement(body.decodeToString()) as? JsonObject }.getOrNull() ?: return null
+                val tag = (fields["_tag"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+                val message = (fields["message"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                return if (message.isNullOrEmpty()) null else Answer(tag, message)
+            }
+        }
+    }
 
     /**
      * The server answered `LocationNotFoundError`: the folder the request is scoped to (a

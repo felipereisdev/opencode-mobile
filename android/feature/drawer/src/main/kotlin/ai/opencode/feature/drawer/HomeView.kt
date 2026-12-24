@@ -1,5 +1,6 @@
 package ai.opencode.feature.drawer
 
+import ai.opencode.feature.drawer.board.WorkspacePresentation
 import ai.opencode.devtools.traces.TraceUploadsHost
 import ai.opencode.core.store.rememberScope
 import ai.opencode.core.dependencies.dependency
@@ -137,11 +138,13 @@ fun HomeView(
             floating = usesSidebar,
             settings = { HomeSettings(store) },
         ) {
-            ai.opencode.feature.composer.OpenCodeSheetHost {
-                Box(Modifier.fillMaxSize()) {
-                    SideEffect { view.usesSidebar = usesSidebar }
-                    if (hasDetail) HomeLayout(store, view, usesSidebar, drawerWidth, reducedMotion)
-                    HomeSidebarEffects(store, view, usesSidebar)
+            WorkspacePresentation(store, view, floating = usesSidebar) {
+                ai.opencode.feature.composer.OpenCodeSheetHost {
+                    Box(Modifier.fillMaxSize()) {
+                        SideEffect { view.usesSidebar = usesSidebar }
+                        if (hasDetail) HomeLayout(store, view, usesSidebar, drawerWidth, reducedMotion)
+                        HomeSidebarEffects(store, view, usesSidebar)
+                    }
                 }
             }
         }
@@ -175,6 +178,7 @@ private fun HomeLayout(
     // A subagent or a web page pushed over the session: its back gesture has the drag.
     val pushed by store.observe { it.subagentStack.isNotEmpty() || it.sessionDetail?.browser?.pageID != null }
     val settingsShown by store.observe { it.isSettingsShown }
+    val workspaceShown by store.observe { it.workspace != null }
     val sheetPresented by store.observe { it.topDetail?.activePicker != null || it.topDetail?.shellOutput != null }
     val catchUpProxy = remember { CatchUpStageProxy() }
     val currentReducedMotion by rememberUpdatedState(reducedMotion)
@@ -243,7 +247,7 @@ private fun HomeLayout(
         },
         contentSessionID = DrawerKeyboard.closingSession(chosen = view.chosenSessionID, shown = selectedSessionID),
         isContentPushed = pushed,
-        isSheetPresented = settingsShown || sheetPresented,
+        isSheetPresented = settingsShown || workspaceShown || sheetPresented,
         content = {
             ai.opencode.feature.composer.OpenCodeSheetPane(ComposerTunables.horizontalMargin.dp, Modifier.fillMaxSize()) {
                 HomeSessionStack(store, view, usesSidebar, onCatchUpOpen = {

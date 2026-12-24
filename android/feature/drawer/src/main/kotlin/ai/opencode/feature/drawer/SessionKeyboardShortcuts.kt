@@ -65,7 +65,7 @@ object SessionKeyboardShortcuts {
      */
     fun isBlockedByOverlay(state: HomeFeature.State, isSelecting: Boolean = false, showsArchived: Boolean = false): Boolean {
         if (isSelecting || showsArchived) return true
-        if (state.isSettingsShown || state.catchUp != null || state.pendingDeletion != null || state.switchingTo != null) return true
+        if (state.isSettingsShown || state.workspace != null || state.catchUp != null || state.pendingDeletion != null || state.switchingTo != null) return true
         val screens = listOfNotNull(state.sessionDetail) + state.subagentStack
         for (screen in screens) {
             if (screen.activePicker != null || screen.folderBrowser != null || screen.shellOutput != null || screen.browser.isOpen) return true
@@ -157,7 +157,7 @@ internal fun HomeKeyboardShortcuts(store: StoreOf<HomeFeature.State, HomeFeature
                 isSearching = view.search.isSearching,
                 useInboxSidebar = inboxSidebarOn,
                 isSelecting = view.selection.isActive,
-                showsArchived = view.showsArchived,
+                showsArchived = view.showsArchived || view.showsSettled,
             )
 
             fun open(sessionID: String) {

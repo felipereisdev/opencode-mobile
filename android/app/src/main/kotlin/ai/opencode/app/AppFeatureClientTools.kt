@@ -167,7 +167,7 @@ private fun AppFeature.State.clientToolScreenBlock(includingRequestDock: Boolean
         if (voice.phase != VoiceFeature.State.Phase.Live) return ClientToolCardBlock.NoCall
         if (!isInForeground) return ClientToolCardBlock.Background
         // Not `presentsOverHome`: a pushed subagent shows the call's card too.
-        val coversHome = home.catchUp != null || home.isSettingsShown ||
+        val coversHome = home.catchUp != null || home.isSettingsShown || home.workspace != null ||
             home.pendingDeletion != null || home.isDrawerOpen
         // Not `presentsOverSession`: the call itself counts there.
         val top = home.topDetail ?: detail

@@ -30,6 +30,22 @@
 
     <!-- Archived page -->
     <string name="drawer_archived">Archived</string>
+    <!-- Settle Sessions: a session done with leaves the list for the Settled page. -->
+    <string name="drawer_settle">Settle</string>
+    <string name="drawer_reopen">Reopen</string>
+    <string name="drawer_undo">Undo</string>
+    <string name="drawer_settled">Settled</string>
+    <string name="drawer_settled_empty">No Settled Sessions</string>
+    <string name="drawer_settled_delete_all">Delete All</string>
+    <string name="drawer_settled_delete_all_message">Settled sessions are deleted from the server for all clients, including those that settled by themselves after a week without activity. Sessions still running stay.</string>
+    <plurals name="drawer_settled_delete_all_title">
+        <item quantity="one">Delete %1$d Settled Session?</item>
+        <item quantity="other">Delete %1$d Settled Sessions?</item>
+    </plurals>
+    <plurals name="drawer_sessions_settled">
+        <item quantity="one">Session settled</item>
+        <item quantity="other">%1$d sessions settled</item>
+    </plurals>
     <string name="drawer_archived_search_placeholder">Search Archived</string>
     <string name="drawer_archived_empty">No Archived Sessions</string>
     <string name="drawer_no_results">No Results</string>

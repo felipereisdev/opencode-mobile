@@ -124,6 +124,9 @@ object SharedKeys {
     /** Pinned sessions. */
     val pinnedSessionKeys = SharedKey.fileStorage<List<String>>(FileDirectory.Documents, "followed-sessions.json", emptyList())
 
+    /** When a session was last settled or reopened by hand, keyed as the pins are. */
+    val settleMarks = SharedKey.fileStorage<Map<String, SettleMark>>(FileDirectory.Documents, "settled-sessions.json", emptyMap())
+
     /** Recently picked models (`model.id`), most recent first. */
     val recentModelIDs = SharedKey.fileStorage<List<String>>(FileDirectory.Documents, "recent-models.json", emptyList())
 

@@ -56,13 +56,18 @@ import java.time.Instant
  * Archived page. Lined up with Catch Up: the regular list's shortcut row, or the inbox's.
  */
 @Composable
-internal fun ArchivedEntryRow(count: Int, regularList: Boolean, onClick: () -> Unit) {
+internal fun ArchivedEntryRow(count: Int, regularList: Boolean, onClick: () -> Unit) =
+    DrawerEntryRow(SFSymbol.Archivebox, stringResource(R.string.drawer_archived), count, regularList, onClick)
+
+/** A row that opens a page rather than a session: Board, Settled, Archived. */
+@Composable
+internal fun DrawerEntryRow(symbol: SFSymbol, title: String, count: Int?, regularList: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = OpenCodeTheme.colors
     val start = if (regularList) DrawerMetrics.textInset else InboxSidebarMetrics.edge
     val end = if (regularList) DrawerMetrics.trailingInset else InboxSidebarMetrics.edge
     val font = if (regularList) DrawerTunables.rowFont.font else OpenCodeTextStyles.body
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .then(if (regularList) Modifier.padding(horizontal = DrawerMetrics.rowEdge) else Modifier)
             .clip(RoundedCornerShape(if (regularList) DrawerMetrics.rowCornerRadius else 0.dp))
@@ -73,10 +78,10 @@ internal fun ArchivedEntryRow(count: Int, regularList: Boolean, onClick: () -> U
         horizontalArrangement = Arrangement.spacedBy(if (regularList) 8.dp else 12.dp),
     ) {
         Box(if (regularList) Modifier.width(22.dp) else Modifier, contentAlignment = Alignment.CenterStart) {
-            OpenCodeIcon(SFSymbol.Archivebox, contentDescription = null, tint = colors.secondaryText)
+            OpenCodeIcon(symbol, contentDescription = null, tint = colors.secondaryText)
         }
-        Text(stringResource(R.string.drawer_archived), style = font, color = colors.text, modifier = Modifier.weight(1f))
-        Text("$count", style = font.copy(fontFeatureSettings = "tnum"), color = colors.secondaryText)
+        Text(title, style = font, color = colors.text, modifier = Modifier.weight(1f))
+        if (count != null) Text("$count", style = font.copy(fontFeatureSettings = "tnum"), color = colors.secondaryText)
     }
 }
 

@@ -9,6 +9,8 @@ import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.ServerSwapTarget
 import ai.opencode.feature.drawer.ServerSwitchNote
 import ai.opencode.feature.drawer.drawerListFooter
+import ai.opencode.feature.drawer.settledRows
+import ai.opencode.feature.drawer.settlesOlderPages
 import ai.opencode.feature.drawer.drawerSessions
 import ai.opencode.feature.drawer.hiddenSessionIDs
 import ai.opencode.feature.drawer.placeholderSession
@@ -37,6 +39,10 @@ sealed interface DrawerListItem {
     data object WhatsNew : DrawerListItem
     /** Under Catch Up while the server has archived sessions. */
     data object Archived : DrawerListItem
+    /** Board, Wiki & Projects: opens the workspace. */
+    data object Board : DrawerListItem
+    /** Settle Sessions: opens the Settled page, while it lists any. */
+    data object Settled : DrawerListItem
     data class Header(val kind: DrawerSectionHeaderKind) : DrawerListItem
     data class Session(val id: String) : DrawerListItem
     data object Empty : DrawerListItem
@@ -57,6 +63,8 @@ sealed interface DrawerListItem {
             CatchUp -> "catch-up"
             WhatsNew -> "whats-new"
             Archived -> "archived"
+            Board -> "board"
+            Settled -> "settled"
             is Header -> "header-${kind.name}"
             is Session -> "session-$id"
             Empty -> "empty"
@@ -151,6 +159,10 @@ data class DrawerListInputs(
     val checkedIDs: Set<String> = emptySet(),
     /** Session List Options, while the experiment is on. */
     val sessionList: DrawerSessionListOptions? = null,
+    /** The Board, Wiki & Projects switch. */
+    val showsBoard: Boolean = false,
+    /** The Settle Sessions switch: the list is built again when it changes. */
+    val settlesSessions: Boolean = false,
 )
 
 data class DrawerSessionListOptions(
@@ -171,6 +183,7 @@ data class DrawerListModel(
     val headerFollows: Map<DrawerSectionHeaderKind, Boolean> = emptyMap(),
     val shortcuts: DrawerListShortcuts = DrawerListShortcuts(),
     val archivedCount: Int = 0,
+    val settledCount: Int = 0,
     val serverNote: ServerSwitchNote? = null,
     val search: String = "",
     val footer: DrawerListFooter? = null,
@@ -236,7 +249,13 @@ data class DrawerListModel(
                 showsWhatsNew = state.showsWhatsNewButton,
             )
             val archivedCount = if (state.search.isEmpty()) state.inboxSidebarStatus.archived.size else 0
-            val showsShortcuts = state.search.isEmpty() && (shortcuts.showsCatchUp || shortcuts.showsWhatsNew) || archivedCount > 0
+            val settledCount = if (inputs.settlesSessions && state.search.isEmpty()) state.settledRows().size else 0
+            // The Settled page reads the older pages once only settled sessions are left in them.
+            val listFooter = if (inputs.settlesSessions && state.settlesOlderPages) null else state.drawerListFooter
+            val showsSettled = settledCount > 0 || inputs.settlesSessions && listFooter != state.drawerListFooter
+            val showsBoard = inputs.showsBoard && state.search.isEmpty()
+            val showsShortcuts = state.search.isEmpty() && (shortcuts.showsCatchUp || shortcuts.showsWhatsNew) ||
+                archivedCount > 0 || showsBoard || showsSettled
 
             val top = buildList {
                 if (serverNote != null && state.search.isEmpty()) add(DrawerListItem.ServerNote)
@@ -244,6 +263,8 @@ data class DrawerListModel(
                     add(DrawerListItem.CatchUp)
                     add(DrawerListItem.WhatsNew)
                 }
+                if (showsBoard) add(DrawerListItem.Board)
+                if (showsSettled) add(DrawerListItem.Settled)
                 if (archivedCount > 0) add(DrawerListItem.Archived)
             }
 
@@ -441,12 +462,12 @@ data class DrawerListModel(
                             rows[row.session.id] = row.copy(grouped = true)
                             recentItems += DrawerListItem.Session(row.session.id)
                         }
-                        val unread = !group.first().remote && state.sessionPages.older.next != null
+                        val unread = !group.first().remote && state.sessionPages.older.next != null && listFooter != null
                         if (group.size > projectGroupSize || unread) recentItems += DrawerListItem.ShowAll(groupID)
                     }
                 }
                 val isEmpty = if (scope != null) history.isEmpty() else rows.isEmpty()
-                if (isEmpty && state.hasConnected && state.drawerListFooter == null) recentItems += DrawerListItem.Empty
+                if (isEmpty && state.hasConnected && listFooter == null) recentItems += DrawerListItem.Empty
             } else if (recents.isNotEmpty() || unsentRows.isNotEmpty()) {
                 recentItems += header(DrawerSectionHeaderKind.Recents, follows = pinned.isNotEmpty() || showsShortcuts)
                 for (unsent in unsentRows) {
@@ -458,12 +479,12 @@ data class DrawerListModel(
                     rows[session.id] = row(session, pinned = false)
                     recentItems += DrawerListItem.Session(session.id)
                 }
-            } else if (pinned.isEmpty() && (state.search.isNotEmpty() || state.hasConnected) && state.drawerListFooter == null) {
+            } else if (pinned.isEmpty() && (state.search.isNotEmpty() || state.hasConnected) && listFooter == null) {
                 recentItems += DrawerListItem.Empty
             }
             // Older pages are read from a project's own list, not from its three rows here, and only this server's.
             val groupsProjects = options?.grouping == SessionListGrouping.Project && scope == null
-            val footer = if (groupsProjects || scope != null && scopeServer != null) null else state.drawerListFooter
+            val footer = if (groupsProjects || scope != null && scopeServer != null) null else listFooter
             if (footer != null) recentItems += DrawerListItem.Footer
             return DrawerListModel(
                 sections = mapOf(
@@ -476,6 +497,7 @@ data class DrawerListModel(
                 headerFollows = headerFollows,
                 shortcuts = shortcuts,
                 archivedCount = archivedCount,
+                settledCount = settledCount,
                 serverNote = serverNote,
                 search = state.search,
                 footer = footer,

@@ -54,6 +54,10 @@
     <string name="session_project_all_projects">All Projects</string>
     <string name="session_project_selected_description">Selected</string>
     <string name="session_project_picker_title">Project</string>
+    <!-- Above the projects registered on the server (Board, Wiki & Projects, experimental). -->
+    <string name="session_project_registered">Projects</string>
+    <string name="session_project_open_failed">Couldn’t open the project</string>
+    <string name="session_project_open_failed_reason">Couldn’t open the project. %1$s</string>
     <!-- Folder browser -->
     <string name="session_folder_select_description">Select Folder</string>
     <string name="session_folder_path_description">Path</string>

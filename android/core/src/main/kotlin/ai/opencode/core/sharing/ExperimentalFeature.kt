@@ -68,6 +68,8 @@ enum class ExperimentalFeature(
     ),
     soundEffects("sound-effects", R.string.core_experiment_sound_effects_title, ExperimentalGroup.drawer, "speaker.wave.2.fill"),
     serverAddressLinks("server-address-links", R.string.core_experiment_server_address_links_title, ExperimentalGroup.drawer, "link"),
+    board("board", R.string.core_experiment_board_title, ExperimentalGroup.drawer, "square.stack"),
+    settleSessions("settle-sessions", R.string.core_experiment_settle_sessions_title, ExperimentalGroup.drawer, "checkmark.circle"),
 
     // Transcript
     inAppBrowser("in-app-browser", R.string.core_experiment_in_app_browser_title, ExperimentalGroup.transcript, "safari"),

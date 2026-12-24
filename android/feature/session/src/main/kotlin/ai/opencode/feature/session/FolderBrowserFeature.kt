@@ -1,15 +1,20 @@
 package ai.opencode.feature.session
 
 import ai.opencode.core.dependencies.dependency
+import ai.opencode.core.sharing.ExperimentalFeature
+import ai.opencode.core.sharing.ExperimentalFeatures
 import ai.opencode.core.store.Effect
 import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.Reducer
 import ai.opencode.core.store.cancellable
+import ai.opencode.core.strings.localized
 import ai.opencode.feature.session.sheet.clientResult
 import ai.opencode.feature.session.sheet.asClientError
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.RegisteredProjectClient
 import ai.opencode.server.model.OpenCodeDirectoryListing
+import ai.opencode.server.model.RegisteredProject
 
 /**
  * Browsing the connected server's folders for a new session, from the Project sheet. Each folder is
@@ -31,6 +36,11 @@ class FolderBrowserFeature : Reducer<FolderBrowserFeature.State, FolderBrowserFe
         /** The Project sheet's navigation path. */
         val routes: List<Route> = emptyList(),
         val listings: Map<Route, Listing> = emptyMap(),
+        /** Projects the server registers (Board, Wiki & Projects, experimental). */
+        val registered: List<RegisteredProject> = emptyList(),
+        /** The registered project whose folder the server is making. */
+        val openingID: String? = null,
+        val registeredError: String? = null,
     ) {
         /** A route's absolute path, once known. */
         fun directory(route: Route): String? {
@@ -51,6 +61,10 @@ class FolderBrowserFeature : Reducer<FolderBrowserFeature.State, FolderBrowserFe
         /** A folder above the current one, from the title menu. */
         data class AncestorTapped(val path: String) : Action
         data class SelectTapped(val route: Route) : Action
+        data object SheetAppeared : Action
+        data class RegisteredLoaded(val result: Result<List<RegisteredProject>>) : Action
+        data class RegisteredTapped(val project: RegisteredProject) : Action
+        data class RegisteredOpened(val result: Result<String>) : Action
         data class Delegate(val delegate: FolderBrowserFeature.Delegate) : Action
     }
 
@@ -87,6 +101,33 @@ class FolderBrowserFeature : Reducer<FolderBrowserFeature.State, FolderBrowserFe
                 Reduced(state, Effect.send(Action.Delegate(Delegate.Selected(directory))))
             }
         }
+        Action.SheetAppeared -> if (dependency(ExperimentalFeatures)(ExperimentalFeature.board)) {
+            val client = dependency(RegisteredProjectClient)
+            val server = state.server
+            Reduced(state, Effect.run<Action> { send -> send(Action.RegisteredLoaded(clientResult { client.projects(server) })) })
+        } else {
+            Reduced(state)
+        }
+        // A server that registers none answers 404: the sheet stays as it was.
+        is Action.RegisteredLoaded -> Reduced(state.copy(registered = action.result.getOrDefault(state.registered)))
+        is Action.RegisteredTapped -> if (state.openingID == null) {
+            val client = dependency(RegisteredProjectClient)
+            val server = state.server
+            Reduced(
+                state.copy(openingID = action.project.id, registeredError = null),
+                Effect.run<Action> { send -> send(Action.RegisteredOpened(clientResult { client.sessionFolder(server, action.project) })) },
+            )
+        } else {
+            Reduced(state)
+        }
+        is Action.RegisteredOpened -> action.result.fold(
+            onSuccess = { Reduced(state.copy(openingID = null), Effect.send(Action.Delegate(Delegate.Selected(it)))) },
+            onFailure = { error ->
+                val reason = error.asClientError().answer?.message?.trim()?.ifEmpty { null }
+                val message = reason?.let { localized(R.string.session_project_open_failed_reason, it) } ?: localized(R.string.session_project_open_failed)
+                Reduced(state.copy(openingID = null, registeredError = message))
+            },
+        )
     }
 
     private fun load(route: Route, state: State): Reduced<State, Action> {

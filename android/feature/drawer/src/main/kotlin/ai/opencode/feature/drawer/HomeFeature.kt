@@ -5,6 +5,7 @@ import ai.opencode.core.dependencies.DateClient
 import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.sharing.NewSessionStart
+import ai.opencode.core.sharing.SettleMark
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.feature.transcript.SessionSeenWatermarks
 import ai.opencode.feature.transcript.sessionSeenWatermarks
@@ -12,6 +13,7 @@ import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.PresentationAction
 import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.Reducer
+import ai.opencode.feature.drawer.board.WorkspaceTab
 import ai.opencode.feature.drawer.catchup.CatchUpFeature
 import ai.opencode.devtools.traces.TraceUploadsFeature
 import ai.opencode.feature.composer.ComposerPersistence
@@ -134,6 +136,14 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         val runChangesDuringRefresh: Map<String, Boolean> = emptyMap(),
         /** Mirror of `SharedKeys.pinnedSessionKeys`. */
         val pinnedSessionKeys: List<String> = emptyList(),
+        /** Mirror of `SharedKeys.settleMarks`. */
+        val settleMarks: Map<String, SettleMark> = emptyMap(),
+        /** The session just settled, while Undo is offered. */
+        val settleUndo: SettleUndo? = null,
+        /** Delete All on the Settled page: what it would delete, waiting for the confirmation. */
+        val pendingSettledDeletion: List<String>? = null,
+        /** The board, the wiki and the projects over Home, at the tab showing. */
+        val workspace: WorkspaceTab? = null,
         /** Mirror of `SharedKeys.openSessionKeys`. */
         val openSessionKeys: List<String> = emptyList(),
         /** Session List Options: the one project the drawer lists, after its Show All. */
@@ -465,6 +475,7 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         val presentsOverHome: Boolean
             get() = catchUp != null ||
                 isSettingsShown ||
+                workspace != null ||
                 pendingDeletion != null ||
                 selectedTranscriptFetch != null ||
                 pendingSubagentPush != null ||
@@ -569,6 +580,7 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
                     defaultDirectory = snapshot.defaultDirectory,
                     sessionPages = SessionPages(older = SessionPageCursor(next = snapshot.nextCursor)),
                     pinnedSessionKeys = shared(SharedKeys.pinnedSessionKeys).value,
+                    settleMarks = shared(SharedKeys.settleMarks).value,
                     openSessionKeys = shared(SharedKeys.openSessionKeys).value,
                     lastViewedSessionIDs = shared(SharedKeys.lastViewedSessionIDs).value,
                     sessionReadDates = shared(SharedKeys.sessionReadDates).value,
@@ -708,6 +720,8 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         data class NewSessionInProjectTapped(val directory: String) : Action
         data class ToggleMute(val sessionID: String) : Action
         data class ToggleHidden(val sessionID: String) : Action
+        data class Settle(val action: SettleAction) : Action
+        data class Workspace(val action: WorkspaceAction) : Action
         data class MovePinUp(val sessionID: String) : Action
         data class MovePinDown(val sessionID: String) : Action
         data class DrawerPinZoneCrossed(val entered: Boolean) : Action
@@ -789,6 +803,7 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
     sealed interface CancelID {
         data object Events : CancelID
         data object OtherServers : CancelID
+        data object SettleUndo : CancelID
         data object Refresh : CancelID
         data object ActiveAncestry : CancelID
         data object Attention : CancelID
@@ -852,6 +867,9 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         const val prefetchCount = 3
         /** Session List Options: how long another server's sessions stay unread again. */
         const val otherServersFreshSeconds = 30L
+
+        /** How long Undo is offered after a session is settled. */
+        val settleUndoOffer = 6.seconds
 
         /** Bounds the in-memory transcripts. */
         const val transcriptMemoryLimit = 8
