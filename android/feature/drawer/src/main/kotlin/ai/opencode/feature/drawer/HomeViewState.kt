@@ -2,6 +2,7 @@ package ai.opencode.feature.drawer
 
 import ai.opencode.core.store.StoreOf
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
+import ai.opencode.feature.drawer.board.WorkspaceTab
 import ai.opencode.feature.drawer.list.DrawerSelection
 import ai.opencode.feature.drawer.motion.DrawerKeyboardHold
 import ai.opencode.feature.drawer.motion.DrawerKeyboardMonitor
@@ -55,6 +56,9 @@ class HomeViewState internal constructor(
 
     /** The drawer shows its Archived page over the list. */
     var showsArchived: Boolean by mutableStateOf(false)
+
+    /** The drawer shows its Settled page over the list. */
+    var showsSettled: Boolean by mutableStateOf(false)
 
     /** How far the drawer's list has scrolled beneath its title. */
     val headerScroll = DrawerHeaderScrollState()
@@ -159,6 +163,24 @@ class HomeViewState internal constructor(
         keyboardHold?.cardWillChange()
         closeSessionDrawer()
         store.send(HomeFeature.Action.catchUpTapped)
+    }
+
+    /** The drawer's Board row: the workspace covers the open drawer, which waits beneath it. */
+    fun openWorkspace() {
+        store.send(HomeFeature.Action.Workspace(WorkspaceAction.Opened(WorkspaceTab.board)))
+    }
+
+    /** A session opened from the workspace shows on Home, with the drawer out of the way. */
+    fun openWorkspaceSession(sessionID: String) {
+        keyboardHold?.cardWillChange()
+        closeSessionDrawer()
+        store.send(HomeFeature.Action.Workspace(WorkspaceAction.SessionTapped(sessionID)))
+    }
+
+    fun startWorkspaceSession(directory: String) {
+        keyboardHold?.cardWillChange()
+        closeSessionDrawer()
+        store.send(HomeFeature.Action.Workspace(WorkspaceAction.NewSessionTapped(directory)))
     }
 
     /** The drawer's What’s New row. */

@@ -195,6 +195,17 @@ private fun HomeFeature.coreRoute(state: State, action: Action): Reduced<State, 
 
     is Action.LinkedSessionFetched, is Action.LinkedSessionOpened -> reduceSessionLinks(state, action)
 
+    is Action.Settle -> {
+        val ids = when (val settle = action.action) {
+            is SettleAction.SettleTapped -> settle.sessionIDs
+            is SettleAction.ReopenTapped -> settle.sessionIDs
+            else -> emptyList()
+        }
+        reduceSettle(ids.fold(state) { s, id -> s.adoptingSearchResult(id) }, action.action)
+    }
+
+    is Action.Workspace -> reduceWorkspace(state, action.action)
+
     is Action.SubagentsPopped -> Reduced(state.poppingSubagents(action.depth))
 
     Action.SettingsTapped,

@@ -1,5 +1,10 @@
 package ai.opencode.feature.drawer
 
+import androidx.compose.ui.res.pluralStringResource
+import ai.opencode.feature.drawer.list.settledSelectionActions
+import ai.opencode.feature.drawer.list.SettledPage
+import ai.opencode.feature.drawer.list.DeleteAllSettledConfirmation
+import ai.opencode.core.ui.OpenCodeNoticeTone
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.MotionPhase
@@ -250,6 +255,18 @@ fun HomeDrawer(
             throw cancel
         }
     }
+    val settledTransition = rememberArchivedTransition(viewState.showsSettled, reducedMotion)
+    PredictiveBackHandler(enabled = viewState.showsSettled) { events ->
+        try {
+            events.collect { settledTransition.back.snapTo(it.progress) }
+            viewState.showsSettled = false
+        } catch (cancel: CancellationException) {
+            withContext(NonCancellable) {
+                settledTransition.back.animateTo(0f, MotionRole.Layout.animation(MotionPhase.Enter, reducedMotion))
+            }
+            throw cancel
+        }
+    }
     BackHandler(enabled = selection.isActive) { selection.clear() }
     // The bar keeps its last count while it leaves.
     var shownCount by remember { mutableIntStateOf(0) }
@@ -258,6 +275,7 @@ fun HomeDrawer(
         if (!isDrawerVisible) {
             selection.clear()
             viewState.showsArchived = false
+            viewState.showsSettled = false
         }
     }
     // Archived's count is fetched each time the drawer shows, so another client's archiving shows too.
@@ -273,6 +291,17 @@ fun HomeDrawer(
             viewState.showsArchived = true
         }
     }
+
+    val openSettled: () -> Unit = remember(viewState) {
+        {
+            selection.clear()
+            viewState.showsSettled = true
+        }
+    }
+    val boardStored by remember { shared(ExperimentalFeature.board.key).flow }.collectAsState()
+    val showsBoard = ExperimentalFeature.board.isActive(boardStored)
+    val settleStored by remember { shared(ExperimentalFeature.settleSessions.key).flow }.collectAsState()
+    val settlesSessions = ExperimentalFeature.settleSessions.isActive(settleStored)
 
     val showsOpen by remember { shared(SharedKeys.sessionListShowsOpen).flow }.collectAsState()
     val grouping by remember { shared(SharedKeys.sessionListGrouping).flow }.collectAsState()
@@ -297,6 +326,8 @@ fun HomeDrawer(
         alwaysShowsHeaders = DrawerTunables.sectionBreak == DrawerSectionBreak.Header,
         serverSwap = serverSwapTarget,
         checkedIDs = selection.ids,
+        showsBoard = showsBoard,
+        settlesSessions = settlesSessions,
     )
     val actions = remember(store, viewState) {
         DrawerListActions(
@@ -306,6 +337,8 @@ fun HomeDrawer(
             openWhatsNew = viewState::openWhatsNew,
             hideWhatsNew = { store.send(HomeFeature.Action.WhatsNew(WhatsNewFeature.Action.HideTapped)) },
             openArchived = openArchived,
+            openSettled = openSettled,
+            openBoard = viewState::openWorkspace,
             newSessionInProject = viewState::startNewSessionInProject,
             selectOnServer = viewState::selectSessionOnServer,
         )
@@ -325,8 +358,10 @@ fun HomeDrawer(
             bottom = controlsHeight.dp + insetBottom + footerBottom + DrawerTunables.bottomGap,
         )
         // TalkBack reads only the Archived page while it covers the list and its title band.
-        val beneathArchived = (if (viewState.showsArchived) Modifier.clearAndSetSemantics {} else Modifier)
-            .archivedBeneath(archivedTransition, reducedMotion, rtl = LocalLayoutDirection.current == LayoutDirection.Rtl)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val beneathArchived = (if (viewState.showsArchived || viewState.showsSettled) Modifier.clearAndSetSemantics {} else Modifier)
+            .archivedBeneath(archivedTransition, reducedMotion, rtl)
+            .archivedBeneath(settledTransition, reducedMotion, rtl)
         // Inbox Sidebar: the sessions as an inbox.
         if (inboxSidebarOn) InboxSidebarList(
             store = store,
@@ -338,6 +373,9 @@ fun HomeDrawer(
             held = selection::toggle,
             openCatchUp = viewState::openCatchUp,
             openArchived = openArchived,
+            openSettled = openSettled,
+            openBoard = viewState::openWorkspace,
+            showsBoard = showsBoard,
             modifier = Modifier.fillMaxSize().then(beneathArchived),
         ) else DrawerListView(
             store = store,
@@ -436,6 +474,42 @@ fun HomeDrawer(
             },
         )
 
+        if (viewState.showsSettled || settledTransition.isVisible) SettledPage(
+            store = store,
+            selectedSessionID = selectedSessionID,
+            checkedIDs = selection.ids,
+            select = select,
+            held = selection::toggle,
+            onBack = { viewState.showsSettled = false },
+            contentPadding = PaddingValues(top = insetTop + DrawerHeaderTop, bottom = listPadding.calculateBottomPadding()),
+            modifier = Modifier
+                .archivedPage(settledTransition, reducedMotion, rtl)
+                .then(if (viewState.showsSettled) Modifier.swallowingTouches() else Modifier),
+            header = if (selection.isActive) {
+                { DrawerSelectionBar(count = selection.ids.size, onClose = selection::clear, actions = settledSelectionActions(store, selection), overflow = emptyList()) }
+            } else {
+                null
+            },
+        )
+
+        val settleUndo by store.observe { it.settleUndo }
+        OpenCodeNoticePresence(
+            settleUndo.takeIf { failure == null },
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = DrawerMetrics.rowEdge)
+                .padding(bottom = controlsHeight.dp + insetBottom + footerBottom + 12.dp),
+        ) { undo ->
+            OpenCodeNotice(
+                pluralStringResource(R.plurals.drawer_sessions_settled, undo.marks.size, undo.marks.size),
+                tone = OpenCodeNoticeTone.progress,
+                symbol = SFSymbol.CheckmarkCircle,
+                action = stringResource(R.string.drawer_undo),
+                onClick = { store.send(HomeFeature.Action.Settle(SettleAction.UndoTapped)) },
+                modifier = Modifier.testTag("settle-undo"),
+            )
+        }
+
         OpenCodeNoticePresence(
             failure,
             Modifier
@@ -490,6 +564,7 @@ fun HomeDrawer(
 
     if (hostsDeleteConfirmation) HomeDeleteConfirmation(store)
     DeleteSelectionConfirmation(store, selection)
+    DeleteAllSettledConfirmation(store)
 }
 
 /**

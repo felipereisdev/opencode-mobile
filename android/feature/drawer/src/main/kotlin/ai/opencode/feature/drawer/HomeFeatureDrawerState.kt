@@ -7,6 +7,7 @@ import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.sharing.SharedKey
 import ai.opencode.feature.composer.ComposerPersistence
 import ai.opencode.feature.composer.UnsentDraft
+import ai.opencode.core.sharing.SettleMark
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.feature.media.BrowserFeature
@@ -57,6 +58,9 @@ private fun <T> HomeFeature.State.writingThrough(
 /** `$pinnedSessionKeys.withLock { … }`. */
 internal fun HomeFeature.State.updatingPinnedSessionKeys(transform: (List<String>) -> List<String>): HomeFeature.State =
     writingThrough(SharedKeys.pinnedSessionKeys, pinnedSessionKeys, transform) { copy(pinnedSessionKeys = it) }
+
+internal fun HomeFeature.State.updatingSettleMarks(transform: (Map<String, SettleMark>) -> Map<String, SettleMark>): HomeFeature.State =
+    writingThrough(SharedKeys.settleMarks, settleMarks, transform) { copy(settleMarks = it) }
 
 internal fun HomeFeature.State.updatingOpenSessionKeys(transform: (List<String>) -> List<String>): HomeFeature.State =
     writingThrough(SharedKeys.openSessionKeys, openSessionKeys, transform) { copy(openSessionKeys = it) }
@@ -228,7 +232,9 @@ val HomeFeature.State.drawerSessions: DrawerSessions
     get() {
         // Sessions being archived leave at once, as the Inbox Sidebar's do.
         val archiving = inboxSidebarStatus.archivedIDs
-        val visible = if (archiving.isEmpty()) visibleSessions else visibleSessions.filter { it.id !in archiving }
+        val settled = settledSessionIDs()
+        val visible = if (archiving.isEmpty() && settled.isEmpty()) visibleSessions
+        else visibleSessions.filter { it.id !in archiving && it.id !in settled }
         val prefix = server.persistenceID + "|"
         // This server's pins, by session ID, in order.
         val pinnedIDs = mutableListOf<String>()
@@ -637,6 +643,7 @@ fun HomeFeature.State.purgingSession(sessionID: String): HomeFeature.State {
     val key = sessionKey(sessionID)
     s = s.updatingPinnedSessionKeys { keys -> keys.filterNot { it == key } }
         .updatingOpenSessionKeys { keys -> keys.filterNot { it == key } }
+        .updatingSettleMarks { it - key }
         .updatingSessionReadDates { it - key }
         .clearingSeenWatermark(sessionID)
         .updatingManuallyUnreadSessionKeys { it - key }

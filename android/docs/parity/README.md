@@ -14,7 +14,7 @@ Each area has one file listing **every** iOS source file it owns:
 | [session.md](session.md) | `:feature:session` | `OpenCode/Session/` |
 | [transcript.md](transcript.md) | `:feature:transcript` | `OpenCode/Transcript/` |
 | [composer.md](composer.md) | `:feature:composer` | `OpenCode/Composer/` |
-| [drawer.md](drawer.md) | `:feature:drawer` | `OpenCode/Drawer/` |
+| [drawer.md](drawer.md) | `:feature:drawer` | `OpenCode/Drawer/`, `OpenCode/Board/` |
 | [settings.md](settings.md) | `:feature:settings` | `OpenCode/Settings/` |
 | [voice.md](voice.md) | `:feature:voice` | `OpenCode/Voice/` |
 | [media.md](media.md) | `:feature:media` | `OpenCode/Media/`, `OpenCode/Browser/` |

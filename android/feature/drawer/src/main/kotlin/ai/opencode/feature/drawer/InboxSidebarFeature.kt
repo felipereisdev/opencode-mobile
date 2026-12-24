@@ -316,8 +316,9 @@ val HomeFeature.State.inboxSidebar: InboxSidebarFeature.State
 fun HomeFeature.State.inboxSidebarRows(): List<InboxSidebarRow> {
     val status = statusSnapshot()
     val archived = inboxSidebarStatus.archivedIDs
+    val settled = settledSessionIDs()
     val rows = visibleSessions.mapNotNull { session ->
-        if (session.archivedMilliseconds != null || session.id in archived) return@mapNotNull null
+        if (session.archivedMilliseconds != null || session.id in archived || session.id in settled) return@mapNotNull null
         val line = when (status.indicator(session)) {
             HomeFeature.State.Indicator.attention -> InboxSidebarRow.Line.NeedsInput
             HomeFeature.State.Indicator.running -> InboxSidebarRow.Line.Working

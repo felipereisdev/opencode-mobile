@@ -90,10 +90,10 @@ fun HomeFeature.State.restoringTranscriptCache(): HomeFeature.State {
 
 /**
  * Whether each screen's transcript is covered: everything but the top screen, and that one under
- * its browser or Settings.
+ * its browser, Settings or the workspace.
  */
 private fun HomeFeature.State.coversTranscript(detail: SessionFeature.State, onTop: Boolean): Boolean =
-    !onTop || isSettingsShown || detail.browser.isOpen
+    !onTop || isSettingsShown || workspace != null || detail.browser.isOpen
 
 val HomeFeature.State.transcriptCoverIsStale: Boolean
     get() {
@@ -112,7 +112,7 @@ fun HomeFeature.State.syncingTranscriptCover(): HomeFeature.State {
 
 private fun HomeFeature.State.pausesPolling(detail: SessionFeature.State, onTop: Boolean): Boolean {
     if (detail.session == null || !coversTranscript(detail, onTop)) return false
-    if (onTop && !isSettingsShown && detail.browserAskIsLive) return false
+    if (onTop && !isSettingsShown && workspace == null && detail.browserAskIsLive) return false
     val ownCall = detail.voice
     if (ownCall != null && !ownCall.phase.isTerminal) return false
     val call = sessionDetail?.voice

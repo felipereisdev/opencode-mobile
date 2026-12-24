@@ -31,6 +31,7 @@ import kotlinx.serialization.serializer
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
+import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -151,8 +152,8 @@ internal fun OkHttpClient.withTimeout(timeout: Duration, followsRedirects: Boole
         .build()
 }
 
-internal fun requestBody(method: String, body: ByteArray?): RequestBody? = when {
-    body != null -> body.toRequestBody(JSON_MEDIA_TYPE)
+internal fun requestBody(method: String, body: ByteArray?, contentType: MediaType = JSON_MEDIA_TYPE): RequestBody? = when {
+    body != null -> body.toRequestBody(contentType)
     method == "POST" || method == "PUT" || method == "PATCH" -> ByteArray(0).toRequestBody(null)
     else -> null
 }
@@ -163,6 +164,7 @@ internal fun statusError(
     retryAfterHeader: String?,
     locationMissing: Boolean = false,
     requestFailure: String? = null,
+    answer: OpenCodeClientError.Answer? = null,
 ): OpenCodeClientError = OpenCodeClientError(
     message = when {
         status == 401 -> localized(R.string.server_error_credentials_rejected)
@@ -172,6 +174,7 @@ internal fun statusError(
     },
     statusCode = status,
     retryAfter = OpenCodeClientError.retryAfter(retryAfterHeader),
+    answer = answer,
 )
 
 /** A transport exception as the client error retries classify. */
@@ -194,7 +197,7 @@ internal suspend inline fun <reified T> request(
     server: OpenCodeServer,
 ): T {
     val response = perform(
-        path, query, method, body, timeout, idempotency, retry, followsRedirects,
+        path, query, method, body, timeout = timeout, idempotency = idempotency, retry = retry, followsRedirects = followsRedirects,
         isConnectionProbe = isConnectionProbe, server = server,
     )
     return decodedAs(response.data)
@@ -220,6 +223,7 @@ internal suspend fun perform(
     query: List<Pair<String, String>> = emptyList(),
     method: String = "GET",
     body: ByteArray? = null,
+    contentType: MediaType = JSON_MEDIA_TYPE,
     timeout: Duration = 10.seconds,
     idempotency: RequestIdempotency? = null,
     retry: RetryPolicy? = null,
@@ -252,7 +256,7 @@ internal suspend fun perform(
             val sentAt = Clock.liveValue.now()
             try {
                 performOnce(
-                    targetURL, path, method, body, timeout, followsRedirects, longPoll, isConnectionProbe,
+                    targetURL, path, method, body, contentType, timeout, followsRedirects, longPoll, isConnectionProbe,
                     interruptibleSince = if (interruptible) epoch else null, server = target,
                 )
             } catch (error: OpenCodeClientError) {
@@ -287,6 +291,7 @@ private suspend fun performOnce(
     path: String,
     method: String,
     body: ByteArray?,
+    contentType: MediaType,
     timeout: Duration,
     followsRedirects: Boolean,
     longPoll: Boolean,
@@ -301,7 +306,7 @@ private suspend fun performOnce(
     val transport = dependency(OpenCodeTransport)
     val link = dependency(ServerLinkClient)
     val builder = Request.Builder().url(url)
-        .method(method, requestBody(method, body))
+        .method(method, requestBody(method, body, contentType))
         .header("Accept", "application/json")
     server.authorize(builder)
     applyCapabilities(builder)
@@ -338,7 +343,10 @@ private suspend fun performOnce(
             "$method ${loggablePath(path)}: HTTP ${response.code}${if (locationMissing) " (location missing)" else ""} after ${(clock.now() - started).logSummary}"
         }
         val requestFailure = OpenCodeClientError.requestFailureMessage(response.body)
-        throw statusError(response.code, response.headers["Retry-After"], locationMissing, requestFailure)
+        throw statusError(
+            response.code, response.headers["Retry-After"], locationMissing, requestFailure,
+            answer = OpenCodeClientError.Answer.of(response.body),
+        )
     }
     ServerContact.shared.heard(server.persistenceID, response.url)
     link.noteAnswer(if (isConnectionProbe) null else server.persistenceID)

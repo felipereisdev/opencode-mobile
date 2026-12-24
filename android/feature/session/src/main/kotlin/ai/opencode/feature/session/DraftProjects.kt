@@ -17,6 +17,7 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.server.model.OpenCodeProject
+import ai.opencode.server.model.RegisteredProject
 import ai.opencode.feature.composer.OpenCodeBottomSheet
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -81,7 +82,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -442,6 +445,7 @@ fun ProjectPickerSheet(
     // Half of it there showed only the title, the search and a row under the gesture bar.
     val compactHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = compactHeight)
+    LaunchedEffect(folderBrowser) { folderBrowser?.send(FolderBrowserFeature.Action.SheetAppeared) }
     val imeVisible = WindowInsets.isImeVisible
     LaunchedEffect(imeVisible) {
         if (imeVisible) sheetState.expand()
@@ -483,6 +487,8 @@ private fun ProjectList(
     onCancel: () -> Unit,
     folderBrowser: StoreOf<FolderBrowserFeature.State, FolderBrowserFeature.Action>?,
 ) {
+    val browser = folderBrowser?.let { it.collectState().value }
+    val registered = browser?.registered.orEmpty().filter { it.matches(projectFilter) }
     Column(Modifier.fillMaxWidth()) {
         SheetTitleBar(
             title = stringResource(R.string.session_project_picker_title),
@@ -517,6 +523,32 @@ private fun ProjectList(
                         Spacer(Modifier.size(ProjectPickerTunables.sectionGap))
                     }
                 }
+                if (registered.isNotEmpty()) {
+                    item(key = "registered-title") {
+                        Text(
+                            stringResource(R.string.session_project_registered),
+                            style = OpenCodeTextStyles.footnote,
+                            color = OpenCodeTheme.colors.secondaryText,
+                            modifier = Modifier.padding(horizontal = 16.dp + ProjectPickerTunables.rowInset, vertical = 8.dp).semantics { heading() },
+                        )
+                    }
+                    items(registered, key = { "registered|" + it.id }) { project ->
+                        RegisteredProjectRow(project, isOpening = browser?.openingID == project.id) {
+                            folderBrowser?.send(FolderBrowserFeature.Action.RegisteredTapped(project))
+                        }
+                    }
+                    item(key = "registered-end") {
+                        browser?.registeredError?.let {
+                            Text(
+                                it,
+                                style = OpenCodeTextStyles.footnote,
+                                color = OpenCodeTheme.colors.danger,
+                                modifier = Modifier.padding(horizontal = 16.dp + ProjectPickerTunables.rowInset, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        Spacer(Modifier.size(ProjectPickerTunables.sectionGap))
+                    }
+                }
                 items(projects, key = { it.id + "|" + it.directory }) { project ->
                     val chosen = isChosen(project, draftProject)
                     val selectedDescription = stringResource(R.string.session_project_selected_description)
@@ -546,8 +578,42 @@ private fun ProjectList(
                     }
                 }
             }
-            if (projectFilter.isNotEmpty() && projects.isEmpty()) SearchUnavailable(projectFilter)
+            if (projectFilter.isNotEmpty() && projects.isEmpty() && registered.isEmpty()) SearchUnavailable(projectFilter)
         }
+    }
+}
+
+private fun RegisteredProject.matches(filter: String): Boolean {
+    val text = filter.trim()
+    return text.isEmpty() || name.contains(text, ignoreCase = true) || repositories.any { it.name.contains(text, ignoreCase = true) }
+}
+
+/** A project the server registers: a session on it works in its repository, or in a folder that holds several. */
+@Composable
+private fun RegisteredProjectRow(project: RegisteredProject, isOpening: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(sessionGroupedCard())
+            .clickable(enabled = !isOpening, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = ProjectPickerTunables.rowInset, vertical = ProjectPickerTunables.rowPadding)
+            .testTag("registered-project-${project.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ProjectPickerTunables.rowInset),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ProjectPickerTunables.pathGap)) {
+            Text(project.name, style = OpenCodeTextStyles.body, color = OpenCodeTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                project.repositories.joinToString(", ") { it.name },
+                style = OpenCodeTextStyles.footnote,
+                color = OpenCodeTheme.colors.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isOpening) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
     }
 }
 
