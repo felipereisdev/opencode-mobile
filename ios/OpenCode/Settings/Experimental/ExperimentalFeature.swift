@@ -18,6 +18,8 @@ nonisolated enum ExperimentalFeature: String, CaseIterable, Identifiable, Sendab
   case inboxSidebar = "inbox-sidebar"
   case sessionLiveActivity = "session-live-activity"
   case soundEffects = "sound-effects"
+  case board = "board"
+  case settleSessions = "settle-sessions"
   // Transcript
   case inAppBrowser = "in-app-browser"
   case nativeMermaid = "native-mermaid"
@@ -43,6 +45,8 @@ nonisolated enum ExperimentalFeature: String, CaseIterable, Identifiable, Sendab
     case .inboxSidebar: Row("Inbox Sidebar", .drawer, "tray")
     case .sessionLiveActivity: Row("Session Live Activity", .drawer, "platter.filled.top.iphone", "Follow runs on the Lock Screen")
     case .soundEffects: Row("Sound Effects", .drawer, "speaker.wave.2.fill", "Soft sounds for replies and requests")
+    case .board: Row("Board, Wiki & Projects", .drawer, "rectangle.split.3x1", "Tasks agents take to pull requests")
+    case .settleSessions: Row("Settle Sessions", .drawer, "checkmark.circle", "Clears sessions idle for a week")
     case .inAppBrowser: Row("In-App Browser", .transcript, "safari")
     case .nativeMermaid:
       Row("Native Mermaid", .transcript, "point.3.connected.trianglepath.dotted", "Stream diagrams with Rune’s engine")

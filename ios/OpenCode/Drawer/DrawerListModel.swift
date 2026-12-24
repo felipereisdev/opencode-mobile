@@ -18,6 +18,11 @@ nonisolated enum DrawerListItem: Hashable, Sendable {
   case footer
   /// After every row is read: opens the Archived page.
   case archived
+  /// The board, the wiki and the projects (experimental).
+  case workspace
+  /// Settle Sessions (experimental): the Settled page, and Undo after settling.
+  case settled
+  case settleUndo
   /// Server Flow: a row's place while the server picked answers.
   case ghost(Int)
   /// Server Flow: a switch went back on its own.
@@ -300,6 +305,8 @@ extension DrawerListModel {
     if shortcuts.catchUpMounted { top.append(.catchUp) }
     if shortcuts.whatsNewMounted { top.append(.whatsNew) }
     if model.deletionError != nil { top.append(.deletionError) }
+    if state.settleUndo != nil { top.append(.settleUndo) }
+    if state.showsWorkspaceRow, state.search.isEmpty { top.append(.workspace) }
 
     // Once per build, not per row: the sessions, the projects by ID and
     // folder, and today.
@@ -343,6 +350,7 @@ extension DrawerListModel {
         pinnedItems.append(.session(session.id))
       }
     }
+    let footer = state.drawerListFooter(now: .now)
     var recentItems: [DrawerListItem] = []
     if !recents.isEmpty {
       recentItems = header(.recents, follows: !pinned.isEmpty || showsShortcuts)
@@ -350,16 +358,17 @@ extension DrawerListModel {
         model.rows[session.id] = row(session, pinned: false)
         recentItems.append(.session(session.id))
       }
-    } else if pinned.isEmpty && (!state.search.isEmpty || state.hasConnected || state.snapshotLoaded) && state.drawerListFooter == nil {
+    } else if pinned.isEmpty && (!state.search.isEmpty || state.hasConnected || state.snapshotLoaded) && footer == nil {
       recentItems = [.empty]
     }
-    if let footer = state.drawerListFooter {
+    if let footer {
       model.footer = footer
       model.pagesRead = state.sessionPages.pagesRead
       recentItems.append(.footer)
     } else if state.search.isEmpty, state.hasConnected || state.snapshotLoaded, state.hasArchivedSessions {
       recentItems.append(.archived)
     }
+    if state.search.isEmpty, state.hasSettledSessions { recentItems.append(.settled) }
     model.sections = [.top: top, .pinned: pinnedItems, .recents: recentItems]
     return model
   }

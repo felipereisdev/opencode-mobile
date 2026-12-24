@@ -25,6 +25,11 @@ struct FolderBrowserFeature {
     /// The Project sheet's navigation path.
     var routes: [Route] = []
     var listings: [Route: Listing] = [:]
+    /// Projects the server registers (Board, Wiki & Projects, experimental).
+    var registered: [RegisteredProject] = []
+    /// The registered project whose folder the server is making.
+    var openingID: String?
+    var registeredError: String?
 
     /// A route's absolute path, once known.
     func directory(_ route: Route) -> String? {
@@ -49,6 +54,10 @@ struct FolderBrowserFeature {
     /// A folder above the current one, from the title menu.
     case ancestorTapped(String)
     case selectTapped(Route)
+    case sheetAppeared
+    case registeredLoaded(Result<[RegisteredProject], OpenCodeClientError>)
+    case registeredTapped(RegisteredProject)
+    case registeredOpened(Result<String, OpenCodeClientError>)
     case delegate(Delegate)
 
     @CasePathable
@@ -58,6 +67,8 @@ struct FolderBrowserFeature {
   }
 
   @Dependency(\.openCodeClient) var openCodeClient
+  @Dependency(\.registeredProjects) var registeredProjects
+  @Dependency(\.experimentalFeatures) var experimentalFeatures
 
   var body: some Reducer<State, Action> {
     Reduce { state, action in
@@ -101,6 +112,37 @@ struct FolderBrowserFeature {
       case let .selectTapped(route):
         guard state.canSelect(route), let directory = state.directory(route) else { return .none }
         return .send(.delegate(.selected(directory)))
+
+      case .sheetAppeared:
+        guard experimentalFeatures(.board) else { return .none }
+        let server = state.server
+        return .request({ [registeredProjects] () throws(OpenCodeClientError) in
+          try await registeredProjects.projects(server)
+        }, Action.registeredLoaded)
+
+      case let .registeredLoaded(result):
+        // A server that registers none answers 404: the sheet stays as it was.
+        if case let .success(projects) = result { state.registered = projects }
+        return .none
+
+      case let .registeredTapped(project):
+        guard state.openingID == nil else { return .none }
+        state.openingID = project.id
+        state.registeredError = nil
+        let server = state.server
+        return .request({ [registeredProjects] () throws(OpenCodeClientError) in
+          try await registeredProjects.sessionFolder(server, project)
+        }, Action.registeredOpened)
+
+      case let .registeredOpened(result):
+        state.openingID = nil
+        switch result {
+        case let .success(directory):
+          return .send(.delegate(.selected(directory)))
+        case let .failure(error):
+          state.registeredError = error.summary("Couldn’t open the project")
+          return .none
+        }
       }
     }
   }

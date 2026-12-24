@@ -278,6 +278,7 @@ nonisolated extension OpenCodeClient {
     query: [URLQueryItem] = [],
     method: String = "GET",
     body: Data? = nil,
+    contentType: String = "application/json",
     timeout: TimeInterval = 10,
     idempotency: RequestIdempotency? = nil,
     retry: RetryPolicy? = nil,
@@ -314,7 +315,7 @@ nonisolated extension OpenCodeClient {
         let sentAt = ContinuousClock.now
         do throws(OpenCodeClientError) {
           return try await performOnce(
-            url: url, path: path, method: method, body: body, timeout: timeout,
+            url: url, path: path, method: method, body: body, contentType: contentType, timeout: timeout,
             followsRedirects: followsRedirects, longPoll: longPoll, isConnectionProbe: isConnectionProbe,
             interruptibleSince: interruptible ? epoch : nil, server: target
           )
@@ -346,6 +347,7 @@ nonisolated extension OpenCodeClient {
     path: String,
     method: String,
     body: Data?,
+    contentType: String,
     timeout: TimeInterval,
     followsRedirects: Bool = true,
     longPoll: Bool = false,
@@ -377,7 +379,7 @@ nonisolated extension OpenCodeClient {
       request.setValue("application/json", forHTTPHeaderField: "Accept")
       if let body {
         request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
       }
       server.authorize(&request)
       Self.applyCapabilities(&request)
@@ -432,7 +434,8 @@ nonisolated extension OpenCodeClient {
             : locationMissing ? OpenCodeClientError.folderGoneMessage
             : "The server returned HTTP \(status).",
           statusCode: status,
-          retryAfter: OpenCodeClientError.retryAfter(http?.value(forHTTPHeaderField: "Retry-After"))
+          retryAfter: OpenCodeClientError.retryAfter(http?.value(forHTTPHeaderField: "Retry-After")),
+          answer: OpenCodeClientError.Answer(body: data)
         )
       }
       ServerContact.shared.heard(from: server.persistenceID, at: response.url)

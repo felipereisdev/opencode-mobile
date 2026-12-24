@@ -18,6 +18,7 @@ about 1,200 lines: add to the area file (`SessionView+Composer.swift`), not the 
 | Transcript rows, Markdown, math, scrolling | [OpenCode/Transcript/AGENTS.md](OpenCode/Transcript/AGENTS.md) | [transcript.md](docs/transcript.md), [transcript-flicker.md](docs/transcript-flicker.md) | `area transcript` |
 | Composer, attachments, dictation, model picker, requests, outbox | [OpenCode/Composer/AGENTS.md](OpenCode/Composer/AGENTS.md) | [composer.md](docs/composer.md) | `area composer` |
 | Drawer, Home, Catch Up, server switcher, notices | [OpenCode/Drawer/AGENTS.md](OpenCode/Drawer/AGENTS.md) | [drawer-and-settings.md](docs/drawer-and-settings.md) | `area drawer` |
+| Board, wiki, registered projects | [OpenCode/Board/AGENTS.md](OpenCode/Board/AGENTS.md) | [board.md](docs/board.md) | `smoke` |
 | Settings, connection, pairing, Onboarding, What’s New | [OpenCode/Settings/AGENTS.md](OpenCode/Settings/AGENTS.md) | [drawer-and-settings.md](docs/drawer-and-settings.md), [experiments.md](docs/experiments.md) | `area settings` |
 | Voice calls (GPT-Live WebRTC & Realtime) | [OpenCode/Voice/AGENTS.md](OpenCode/Voice/AGENTS.md) | [voice.md](docs/voice.md), [voice-gpt-live.md](docs/voice-gpt-live.md), [voice-resume.md](docs/voice-resume.md) | `area voice` |
 | Media viewer, agent files, link previews, Mermaid | [OpenCode/Media/AGENTS.md](OpenCode/Media/AGENTS.md) | [media.md](docs/media.md), [link-previews.md](docs/link-previews.md) | `area media` |

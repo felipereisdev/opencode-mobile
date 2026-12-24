@@ -59,6 +59,12 @@ extension HomeFeature {
     case let .serverEvent(event):
       return reduceServerEvent(into: &state, event: event)
 
+    case let .workspace(workspaceAction):
+      return reduceWorkspace(into: &state, action: workspaceAction)
+
+    case let .settling(settlingAction):
+      return reduceSettling(into: &state, action: settlingAction)
+
     case let .sessionPages(pagesAction):
       return reduceSessionPages(into: &state, action: pagesAction)
 

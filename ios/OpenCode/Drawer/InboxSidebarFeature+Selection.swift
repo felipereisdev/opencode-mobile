@@ -270,11 +270,15 @@ extension HomeFeature {
     }
   }
 
-  /// Several sessions leave at once, as one Delete each would take them,
-  /// and are deleted a few at a time.
   private func deleteSelected(_ state: inout State) -> Effect<Action> {
     let selected = state.inboxSidebarSelectedSessions()
     state.inboxSidebarStatus.selection = nil
+    return deleteTogether(selected, &state)
+  }
+
+  /// Several sessions leave at once, as one Delete each would take them,
+  /// and are deleted a few at a time.
+  func deleteTogether(_ selected: [OpenCodeSession], _ state: inout State) -> Effect<Action> {
     let backups = selected.compactMap { hideSession(&state, session: $0) }
     guard !backups.isEmpty else { return .none }
     state.deletionError = nil
@@ -337,7 +341,7 @@ extension HomeFeature.State {
   /// and archives in flight.
   func inboxSidebarSessions() -> [OpenCodeSession] {
     let archiving = inboxSidebarStatus.archivedIDs
-    return visibleSessions.filter { !$0.isArchived && !archiving.contains($0.id) }
+    return withoutSettled(visibleSessions).filter { !$0.isArchived && !archiving.contains($0.id) }
   }
 
   /// The selected sessions the inbox still lists, in its sessions' order.
