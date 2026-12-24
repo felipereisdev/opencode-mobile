@@ -282,6 +282,9 @@ struct HomeFeature {
     /// them, since it may have missed events.
     @ObservationStateIgnored var runChangesDuringRefresh: [String: Bool] = [:]
     @Shared(.pinnedSessionKeys) var pinnedSessionKeys: [String]
+    @Shared(.settleMarks) var settleMarks: [String: SettleMark]
+    @Shared(.experimental(.settleSessions)) var settleSessionsSwitch
+    @Shared(.experimental(.board)) var boardSwitch
     @Shared(.lastViewedSessionIDs) var lastViewedSessionIDs: [String: String]
     @Shared(.openAtLaunchChoices) var openAtLaunchChoices: [String: OpenAtLaunch]
     @Shared(.openAtLaunchSessionIDs) var openAtLaunchSessionIDs: [String: String]
@@ -349,6 +352,12 @@ struct HomeFeature {
     /// Settings, pushed full screen over the drawer and the session; Back
     /// returns to whichever was showing.
     var isSettingsShown = false
+    /// The board, the wiki and the projects, over the drawer and the session.
+    var isWorkspaceShown = false
+    /// The Settled page, pushed over the drawer's list.
+    var isSettledShown = false
+    /// The session settled last, while Undo is offered.
+    var settleUndo: SettleUndo?
     /// The Voice page Settings opens at, from a failed call's card.
     var settingsVoicePage: VoiceSettingsPage?
     @Presents var sessionDetail: SessionFeature.State?
@@ -837,6 +846,8 @@ struct HomeFeature {
     case feedback(FeedbackFeature.Action)
     case inboxSidebar(InboxSidebarFeature.Action)
     case sessionPages(SessionPagesAction)
+    case workspace(WorkspaceAction)
+    case settling(SettlingAction)
     /// Siri, Shortcuts, a quick action, Spotlight or a link, for this server;
     /// AppFeature has fetched any session the list lacked.
     case systemActionOpened(SystemAction.Destination, startsCall: Bool, inBackground: Bool = false, origin: SystemAction.Origin = .other)
@@ -869,6 +880,7 @@ struct HomeFeature {
   }
 
   nonisolated enum CancelID: Hashable {
+    case settleUndo
     case events, refresh, activeAncestry, attention, prefetch, selectedTranscript, deletionError, voiceCallCommands, dictationCommands
     case snapshotRetry, lastKnownActivity
     case networkPath, connectionGrace

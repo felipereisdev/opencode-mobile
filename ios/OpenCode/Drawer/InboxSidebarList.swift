@@ -30,6 +30,15 @@ struct InboxSidebarList: View {
             .foregroundStyle(.red)
             .listRowBackground(Color.clear)
         }
+        if store.settleUndo != nil {
+          SettleUndoRow { store.send(.settling(.undoTapped)) }.listRowBackground(Color.clear)
+        }
+        if store.state.showsWorkspaceRow {
+          pageRow("Board", "rectangle.split.3x1") { store.send(.workspace(.opened)) }
+            .disabled(selecting)
+            .opacity(selecting ? 0.4 : 1)
+            .accessibilityIdentifier("inbox-board")
+        }
         if catchUpCount > 0 {
           Button(action: openCatchUp) {
             HStack {
@@ -53,6 +62,12 @@ struct InboxSidebarList: View {
           }
           .disabled(selecting)
           .opacity(selecting ? 0.4 : 1)
+        }
+        if store.state.hasSettledSessions {
+          pageRow("Settled", "checkmark.circle") { store.send(.settling(.pageShown(true))) }
+            .disabled(selecting)
+            .opacity(selecting ? 0.4 : 1)
+            .accessibilityIdentifier("inbox-settled")
         }
         ForEach(rows) { row in
           Button { select(row.id) } label: {
@@ -100,6 +115,21 @@ struct InboxSidebarList: View {
 }
 
 extension InboxSidebarList {
+  private func pageRow(_ title: String, _ systemImage: String, open: @escaping () -> Void) -> some View {
+    Button(action: open) {
+      HStack {
+        Label(title, systemImage: systemImage).foregroundStyle(.primary)
+        Spacer()
+        Image(systemName: "chevron.forward")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+      }
+    }
+    .listRowBackground(Color.clear)
+    .accessibilityLabel(title)
+  }
+
   /// Edit mode while selecting, the reducer's to decide.
   private var editMode: Binding<EditMode> {
     Binding(

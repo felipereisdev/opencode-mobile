@@ -282,6 +282,29 @@ struct DrawerListDeletionErrorRow: View {
   }
 }
 
+/// A row that opens a page: the board, or the settled sessions.
+struct DrawerListPageRow: View {
+  let title: LocalizedStringKey
+  let systemImage: String
+  let style: DrawerListStyle
+  let open: () -> Void
+
+  var body: some View {
+    Button(action: open) {
+      DrawerShortcutLabel(title: title, systemImage: systemImage) {
+        Image(systemName: "chevron.forward")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+      }
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, style.rowEdge)
+    .padding(.vertical, 8)
+    .accessibilityLabel(title)
+  }
+}
+
 /// After the last row: the Archived page, where archived sessions are
 /// searched, opened and brought back.
 struct DrawerListArchivedRow: View {

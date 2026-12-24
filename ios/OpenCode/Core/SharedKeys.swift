@@ -1126,6 +1126,13 @@ extension SharedKey where Self == BackgroundFileStorageKey<[String: OpenAtLaunch
   }
 }
 
+extension SharedKey where Self == BackgroundFileStorageKey<[String: SettleMark]>.Default {
+  /// Sessions settled or reopened by hand (`HomeFeature.State.sessionKey`).
+  static var settleMarks: Self {
+    Self[BackgroundFileStorageKey(.documentsDirectory.appending(component: "settle-marks.json")), default: [:]]
+  }
+}
+
 extension SharedKey where Self == BackgroundFileStorageKey<[String]>.Default {
   static var pinnedSessionKeys: Self {
     // Keep the existing file so previously followed chats become pins on upgrade.

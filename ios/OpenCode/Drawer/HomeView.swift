@@ -226,6 +226,7 @@ struct HomeView: View {
     .screenName(visibleScreenName)
     .screenContext("server", store.server.friendlyName)
     .screenContext("session", store.topDetail?.session?.id)
+    .modifier(WorkspacePresentation(store: store))
     .modifier(SettingsPresentation(store: store, focusesServers: settingsFocusesServers, cover: settingsCover))
     // Keyed by the server: a switch from the drawer swaps Home's state in
     // place, and the new server's Home starts here like a fresh one.

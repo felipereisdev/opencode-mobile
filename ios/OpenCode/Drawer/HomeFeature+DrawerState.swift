@@ -67,7 +67,7 @@ extension HomeFeature.State {
   /// Pinned (in pin order) and Recents (newest first), from one pass over
   /// `visibleSessions`: the drawer's list builds both on every change.
   var drawerSessions: (pinned: [OpenCodeSession], recents: [OpenCodeSession]) {
-    let visible = visibleSessions
+    let visible = withoutSettled(visibleSessions)
     let prefix = server.persistenceID + "|"
     // This server's pins, by session ID, in order.
     let pinnedIDs = pinnedSessionKeys.compactMap { $0.hasPrefix(prefix) ? String($0.dropFirst(prefix.count)) : nil }
@@ -489,6 +489,7 @@ extension HomeFeature.State {
       sessionSnapshots[id]?.pruneRequests { $0.sessionID == sessionID }
     }
     sessionSnapshotOrder.removeAll { $0 == sessionID }
+    if settleMarks[sessionKey(sessionID)] != nil { $settleMarks.withLock { $0[sessionKey(sessionID)] = nil } }
     let serverID = server.persistenceID
     $cachedTranscriptSnapshots.withLock { $0.removeEntry(serverID: serverID, sessionID: sessionID) }
     purgePersistedComposer(sessionID: sessionID)

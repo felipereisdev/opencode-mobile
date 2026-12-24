@@ -23,6 +23,11 @@ struct DrawerNavigation<Root: View>: View {
         ) {
           ArchivedSessionsPage(store: store, selectedSessionID: selectedSessionID, select: select)
         }
+        .navigationDestination(
+          isPresented: Binding(get: { store.isSettledShown }, set: { store.send(.settling(.pageShown($0))) })
+        ) {
+          SettledSessionsPage(store: store, selectedSessionID: selectedSessionID, select: select)
+        }
     }
   }
 }

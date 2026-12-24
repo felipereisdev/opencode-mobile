@@ -24,6 +24,31 @@ nonisolated struct OpenCodeClientError: Error, Equatable, Sendable {
   /// The request this answered was already settled, or is gone, on the
   /// server: trying again can't help.
   var requestSettled = false
+  /// The server's own tagged error, when the refusal carried one.
+  var answer: Answer? = nil
+
+  /// `{"_tag", "message"}`, the body of a refusal the server explains. Its
+  /// words can name folders and repositories: show them, never log them.
+  struct Answer: Decodable, Equatable, Sendable {
+    var tag: String
+    var message: String
+
+    private enum CodingKeys: String, CodingKey {
+      case tag = "_tag"
+      case message
+    }
+
+    init(tag: String, message: String) {
+      self.tag = tag
+      self.message = message
+    }
+
+    init?(body: Data) {
+      guard let answer = try? JSONDecoder().decode(Self.self, from: body), !answer.message.isEmpty else { return nil }
+      self = answer
+    }
+  }
+
   /// The server answered `LocationNotFoundError`: the folder the request is
   /// scoped to (a session's, say) no longer exists on the computer.
   var isLocationMissing: Bool { message == Self.folderGoneMessage }

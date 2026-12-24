@@ -423,7 +423,7 @@ final class DrawerListController: UIViewController, UICollectionViewDelegate {
         collectionView.dequeueConfiguredReusableCell(using: headerRegistration, for: indexPath, item: kind)
       case let .ghost(index):
         collectionView.dequeueConfiguredReusableCell(using: ghostRegistration, for: indexPath, item: index)
-      case .catchUp, .whatsNew, .deletionError, .empty, .footer, .archived, .serverNote:
+      case .catchUp, .whatsNew, .deletionError, .empty, .footer, .archived, .serverNote, .workspace, .settled, .settleUndo:
         collectionView.dequeueConfiguredReusableCell(using: hostedRegistration, for: indexPath, item: item)
       }
     }
@@ -467,6 +467,21 @@ final class DrawerListController: UIViewController, UICollectionViewDelegate {
     case .archived:
       return UIHostingConfiguration {
         DrawerListArchivedRow(style: style) { _ = store.send(.inboxSidebar(.archived(.pageShown(true)))) }
+      }.margins(.all, 0)
+    case .workspace:
+      return UIHostingConfiguration {
+        DrawerListPageRow(title: "Board", systemImage: "rectangle.split.3x1", style: style) { _ = store.send(.workspace(.opened)) }
+          .accessibilityIdentifier("drawer-board")
+      }.margins(.all, 0)
+    case .settled:
+      return UIHostingConfiguration {
+        DrawerListPageRow(title: "Settled", systemImage: "checkmark.circle", style: style) { _ = store.send(.settling(.pageShown(true))) }
+          .foregroundStyle(.secondary)
+          .accessibilityIdentifier("drawer-settled")
+      }.margins(.all, 0)
+    case .settleUndo:
+      return UIHostingConfiguration {
+        SettleUndoRow { _ = store.send(.settling(.undoTapped)) }.padding(.horizontal, style.rowEdge)
       }.margins(.all, 0)
     case .serverNote:
       guard let note = model.serverNote else { return UIListContentConfiguration.cell() }
@@ -607,7 +622,7 @@ final class DrawerListController: UIViewController, UICollectionViewDelegate {
       if styleChanged || previous.deletionError != next.deletionError { reconfigure.append(.deletionError) }
       if styleChanged || previous.search != next.search { reconfigure.append(.empty) }
       if styleChanged || previous.footer != next.footer { reconfigure.append(.footer) }
-      if styleChanged { reconfigure.append(.archived) }
+      if styleChanged { reconfigure += [.archived, .workspace, .settled, .settleUndo] }
       if styleChanged || previous.serverNote != next.serverNote { reconfigure.append(.serverNote) }
     }
     reconfigure = reconfigure.filter { present.contains($0) }

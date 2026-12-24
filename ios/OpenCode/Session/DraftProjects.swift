@@ -247,6 +247,12 @@ struct ProjectPickerSheet: View {
         }
     }
     .presentationDetents([.medium, .large])
+    .task { if store.folderBrowser != nil { store.send(.folderBrowser(.presented(.sheetAppeared))) } }
+  }
+
+  /// Registered projects the search matches, by name or repository.
+  private var registered: [RegisteredProject] {
+    (store.folderBrowser?.registered ?? []).filtered(by: store.projectFilter) { [$0.name] + $0.repositories.map(\.name) }
   }
 
   private var routes: Binding<[FolderBrowserFeature.Route]> {
@@ -273,6 +279,20 @@ struct ProjectPickerSheet: View {
           }
           .listRowInsets(rowInsets)
           .accessibilityIdentifier("choose-folder")
+        }
+      }
+      if !registered.isEmpty {
+        Section {
+          ForEach(registered) { project in
+            RegisteredProjectPickerRow(project: project, isOpening: store.folderBrowser?.openingID == project.id) {
+              store.send(.folderBrowser(.presented(.registeredTapped(project))))
+            }
+            .listRowInsets(rowInsets)
+          }
+        } header: {
+          Text("Projects")
+        } footer: {
+          if let error = store.folderBrowser?.registeredError { Text(error).foregroundStyle(.red) }
         }
       }
       Section {
@@ -318,7 +338,7 @@ struct ProjectPickerSheet: View {
     .listSectionSpacing(ProjectPickerTunables.sectionGap.value)
     .contentMargins(.top, ProjectPickerTunables.searchGap.value, for: .scrollContent)
     .overlay {
-      if !store.projectFilter.isEmpty, store.filteredProjects.isEmpty {
+      if !store.projectFilter.isEmpty, store.filteredProjects.isEmpty, registered.isEmpty {
         ContentUnavailableView.search(text: store.projectFilter)
       }
     }
@@ -336,6 +356,46 @@ struct ProjectPickerSheet: View {
   private var rowInsets: EdgeInsets {
     EdgeInsets(top: ProjectPickerTunables.rowPadding.value, leading: ProjectPickerTunables.rowInset.value,
                bottom: ProjectPickerTunables.rowPadding.value, trailing: ProjectPickerTunables.rowInset.value)
+  }
+}
+
+/// A project the server registers: a session on it works in its repository,
+/// or in a folder the server makes to hold several.
+private struct RegisteredProjectPickerRow: View {
+  let project: RegisteredProject
+  let isOpening: Bool
+  let open: () -> Void
+
+  var body: some View {
+    Button(action: open) {
+      HStack(spacing: ProjectPickerTunables.rowInset.value) {
+        Image(systemName: "square.stack.3d.up")
+          .foregroundStyle(.secondary)
+          .frame(width: 24)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: ProjectPickerTunables.pathGap.value) {
+          Text(project.name)
+            .font(.body)
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+          Text(repositories)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+        Spacer()
+        if isOpening { ProgressView() }
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(isOpening)
+    .accessibilityLabel(project.name)
+    .accessibilityValue(repositories)
+  }
+
+  private var repositories: String {
+    project.repositories.map(\.name).formatted(.list(type: .and))
   }
 }
 

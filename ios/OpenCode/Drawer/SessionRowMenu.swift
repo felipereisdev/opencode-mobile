@@ -14,6 +14,8 @@ nonisolated enum SessionRowMenuItem: Equatable, Sendable {
   case read(isUnread: Bool)
   /// Shown only for sessions still recorded in legacy `hidden-sessions.json`.
   case unhide
+  /// Settle Sessions (experimental): off the list, or back on it.
+  case settle(isSettled: Bool)
   case archive
   case delete
 
@@ -24,6 +26,7 @@ nonisolated enum SessionRowMenuItem: Equatable, Sendable {
     case .rename: "Rename"
     case let .read(isUnread): isUnread ? "Mark as Read" : "Mark as Unread"
     case .unhide: "Unhide"
+    case let .settle(isSettled): isSettled ? "Reopen" : "Settle"
     case .archive: "Archive"
     case .delete: "Delete"
     }
@@ -36,6 +39,7 @@ nonisolated enum SessionRowMenuItem: Equatable, Sendable {
     case .rename: "pencil"
     case let .read(isUnread): isUnread ? "envelope.open" : "envelope.badge"
     case .unhide: "eye"
+    case let .settle(isSettled): isSettled ? "arrow.uturn.backward" : "checkmark.circle"
     case .archive: "archivebox"
     case .delete: "trash"
     }
@@ -51,6 +55,7 @@ nonisolated enum SessionRowMenuItem: Equatable, Sendable {
     case .rename: .renameSessionTapped(session.id)
     case let .read(isUnread): isUnread ? .markRead(session.id) : .markUnread(session.id)
     case .unhide: .unhideSession(session.id)
+    case let .settle(isSettled): .settling(isSettled ? .reopenTapped(session.id) : .settleTapped(session.id))
     case .archive: .inboxSidebar(.archiveTapped(sessionID: session.id, title: session.title))
     case .delete: .deleteSessionTapped(session.id)
     }
@@ -68,6 +73,7 @@ extension HomeFeature.State {
       .read(isUnread: isUnread(session)),
     ]
     if isHidden(session.id) { items.append(.unhide) }
+    if settlesSessions, canSettle(session) { items.append(.settle(isSettled: isSettled(session))) }
     items += [
       .archive,
       .delete,
